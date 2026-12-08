@@ -1,0 +1,10 @@
+{
+  "version": "0.3.0",
+  "category": "账号与连接",
+  "description": "把电脑独立配对的 Muse 接到 OPCB Work：你本人或你授权的 Agent 在频道、Solo、私信里提到 Muse，文字交给 Muse，结果回到原处。",
+  "summary": "通过电脑独立配对的 Muse Link 收发文字，并回到原会话。",
+  "changes": "不再限定一个频道：你在已加入的任何频道、Solo、私信里提到 Muse 都能用。新增「授权 Agent」名单：在 Muse 的设置里填入 Agent 公钥后，这些 Agent（比如 CC）提到 Muse 也会触发，Muse 的回复会同时提醒你和发起的 Agent，方便 Agent 之间直接对接。",
+  "requirements": "仅适用于支持宿主进程能力的桌面端；需要 python3、电脑既有 Muse Link 依赖及独立配对，包内不含配对信息。",
+  "iconStyle": "monochrome",
+  "legacy": false
+}

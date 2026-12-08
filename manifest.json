@@ -1,0 +1,28 @@
+{
+  "id": "opcb.muse-link",
+  "name": "Muse 连接器",
+  "apiVersion": 1,
+  "description": "Muse 连接器：本人或授权 Agent 在频道、Solo、私信提到 Muse 时，把文字交给电脑 Muse Link，结果回到原会话。",
+  "discovery": {
+    "category": "agents",
+    "tags": [
+      "Muse",
+      "Mac Link"
+    ]
+  },
+  "host": {
+    "commands": [],
+    "networkOrigins": [],
+    "processes": [
+      {
+        "id": "bridge",
+        "program": "python3",
+        "args": [
+          "-u",
+          "-c",
+          "import json,sys;exec(json.loads(sys.stdin.readline()))"
+        ]
+      }
+    ]
+  }
+}
