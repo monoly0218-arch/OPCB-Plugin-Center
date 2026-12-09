@@ -1055,6 +1055,23 @@
         "path": "."
       },
       "legacy": false
+    },
+    {
+      "id": "opcb.mirror-chat",
+      "name": "镜像群聊",
+      "version": "0.1.0-rc.3",
+      "summary": "只读查看群聊镜像，绑定微信角色后接收 @ 提醒。",
+      "requirements": "需要支持原生会话、画布和通知的 Buzz 桌面端，具有原镜像频道的读取权限，并允许 Buzz 发送系统通知。",
+      "category": "工作协作",
+      "sourcePath": "plugins/opcb.mirror-chat/0.1.0-rc.3",
+      "downloadPath": "releases/opcb_mirror-chat_0_1_0-rc_3.zip",
+      "reviewSource": {
+        "repository": "monoly0218-arch/OPCB-Plugin-Center",
+        "reference": "distribution/mirror-chat-0.1.0-rc.3",
+        "commit": "9f54f7f0a5eebe47f4ebf2be06884f8f4dc71358",
+        "path": "."
+      },
+      "legacy": false
     }
   ],
   "syncBaseline": {
