@@ -1021,6 +1021,23 @@
         "commit": "8f6de67c999b6bbe74486821f45075f7828c1e9d",
         "path": "."
       }
+    },
+    {
+      "id": "opcb.mirror-chat",
+      "name": "镜像群聊",
+      "version": "0.1.0-rc.1",
+      "summary": "按原发言人阅读 Buzz 里的群聊镜像。",
+      "requirements": "需要支持原生频道读取与 Dock 页面的 Buzz 桌面端，以及原镜像频道的读取权限。",
+      "category": "工作协作",
+      "sourcePath": "plugins/opcb.mirror-chat/0.1.0-rc.1",
+      "downloadPath": "releases/opcb_mirror-chat_0_1_0-rc_1.zip",
+      "reviewSource": {
+        "repository": "monoly0218-arch/OPCB-Plugin-Center",
+        "reference": "distribution/mirror-chat-0.1.0-rc.1",
+        "commit": "d4b0bd09d32079f98e2ef3dfefb60ac96a643b78",
+        "path": "."
+      },
+      "legacy": false
     }
   ],
   "syncBaseline": {

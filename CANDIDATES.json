@@ -573,6 +573,18 @@
       "sourcePath": "plugins/opcb.agent-admin/0.1.0",
       "downloadPath": "releases/opcb_agent-admin_0_1_0.zip",
       "requirements": "需要 OPCB Work 桌面版和激活服务授权。入口仅对获授权身份显示。"
+    },
+    {
+      "id": "opcb.mirror-chat",
+      "version": "0.1.0-rc.1",
+      "sourcePath": "plugins/opcb.mirror-chat/0.1.0-rc.1",
+      "downloadPath": "releases/opcb_mirror-chat_0_1_0-rc_1.zip",
+      "reviewSource": {
+        "repository": "monoly0218-arch/OPCB-Plugin-Center",
+        "reference": "distribution/mirror-chat-0.1.0-rc.1",
+        "commit": "d4b0bd09d32079f98e2ef3dfefb60ac96a643b78",
+        "path": "."
+      }
     }
   ]
 }
