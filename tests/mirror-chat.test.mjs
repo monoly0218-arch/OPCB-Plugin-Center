@@ -122,3 +122,31 @@ test("mirror profiles preserve aliases and only recognize an unambiguous complet
   }
   assert(!mentionsMember(message("小林", "@林语 请看"), directory, bound));
 });
+
+test("selects only the two requested joined mirrors and prefers an explicit source title", async () => {
+  const { readableConversations } = await import("../plugins/opcb.mirror-chat/0.1.0-rc.4/plugin.js");
+  const viewer = "viewer";
+  const templateTitle = "1:1 镜像微信群「OPCB （视频模板上线100条」的消息";
+  const connection = { status: "ready", session: { viewer, channels: {
+    revoked: (id) => id === "revoked",
+  } } };
+  const base = { channelType: "stream", visibility: "private", viewerMembership: { pubkey: viewer, joined: true } };
+  const template = { ...base, id: "template", name: "OPCB·群镜像·CC", description: templateTitle };
+  const service = { ...base, id: "service", name: "OPCB·服务群镜像·CC" };
+  const channels = [
+    { ...template, id: "legacy", description: "" },
+    { ...template, id: "other", description: "镜像微信群「其他工作群」" },
+    { ...template, id: "dm", channelType: "dm" },
+    { ...service, id: "public", visibility: "open" },
+    { ...service, id: "revoked", description: "镜像微信群「OPCB服务群」" },
+    { ...service, id: "stale", metadataCached: true },
+    { ...base, id: "lookalike", name: "OPCB服务群讨论" },
+    service, template,
+  ];
+  const ids = (scope, list) => readableConversations(scope, list).map(({ id }) => id);
+  assert.deepEqual(ids(connection, channels), ["template", "service"]);
+  assert.deepEqual(ids(connection, [template, {
+    ...service, members: [viewer], viewerMembership: { pubkey: viewer, joined: false },
+  }]), ["template"]);
+  assert.deepEqual(ids({ ...connection, cached: true }, channels), []);
+});
