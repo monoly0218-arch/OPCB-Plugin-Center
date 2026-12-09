@@ -98,3 +98,27 @@ test("the two-pane release reads authorized groups and DMs, including mirror tit
     { day: "今天", time: "10:05" }, { day: "明天", time: "00:00" },
   ]), ["今天  10:00", "", "10:05", "明天  00:00"]);
 });
+
+test("mirror profiles preserve aliases and only recognize an unambiguous complete mention", async () => {
+  const { parseDirectory, mentionsMember, parseMessage: parseCurrent } =
+    await import("../plugins/opcb.mirror-chat/0.1.0-rc.3/plugin.js");
+  const data = {
+    version: 1, title: "演示群", publisher: "a".repeat(64),
+    members: [
+      { id: "1".repeat(32), name: "林语", aliases: ["小林", "组长"], avatar: "data:image/jpeg;base64,abcd" },
+      { id: "2".repeat(32), name: "陈原", aliases: ["组长"], avatar: "https://example.test/avatar.jpg" },
+    ],
+  };
+  const directory = parseDirectory("\n```opcb-mirror-directory\n" + JSON.stringify(data) + "\n```\n");
+  const bound = directory.byName.get("小林");
+  assert.equal(bound.avatar, data.members[0].avatar);
+  assert.equal(directory.byName.get("陈原").avatar, undefined);
+  assert.equal(directory.byName.get("组长"), null);
+  const message = (sender, body) => parseCurrent({ ...row, content: `${sender}（08:25）：${body}` });
+  assert(mentionsMember(message("陈原", "@小林\u2005请看"), directory, bound));
+  assert(mentionsMember(message("陈原", "辛苦 ＠林语。"), directory, bound));
+  for (const body of ["@林语文 请看", "x@林语.test", "@组长 请看", "[卡片] @小林 请看", "> @小林 请看"]) {
+    assert(!mentionsMember(message("陈原", body), directory, bound), body);
+  }
+  assert(!mentionsMember(message("小林", "@林语 请看"), directory, bound));
+});
