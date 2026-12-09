@@ -1038,6 +1038,23 @@
         "path": "."
       },
       "legacy": false
+    },
+    {
+      "id": "opcb.mirror-chat",
+      "name": "镜像群聊",
+      "version": "0.1.0-rc.2",
+      "summary": "在双栏聊天窗口只读查看群聊、私信和已有镜像。",
+      "requirements": "需要支持原生频道读取与 Dock 页面的 Buzz 桌面端，以及所选会话的读取权限。",
+      "category": "工作协作",
+      "sourcePath": "plugins/opcb.mirror-chat/0.1.0-rc.2",
+      "downloadPath": "releases/opcb_mirror-chat_0_1_0-rc_2.zip",
+      "reviewSource": {
+        "repository": "monoly0218-arch/OPCB-Plugin-Center",
+        "reference": "distribution/mirror-chat-0.1.0-rc.2",
+        "commit": "a71bc8518db47a40c735ad8f89b5f8561af36ba6",
+        "path": "."
+      },
+      "legacy": false
     }
   ],
   "syncBaseline": {
