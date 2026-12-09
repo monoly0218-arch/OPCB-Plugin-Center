@@ -1,0 +1,10 @@
+{
+  "id": "opcb.mirror-chat",
+  "name": "镜像群聊",
+  "apiVersion": 1,
+  "description": "通过左侧会话列表和右侧聊天记录，只读查看 Buzz 群聊、私信和已同步的镜像会话。",
+  "discovery": {
+    "category": "productivity",
+    "tags": ["chat", "mirror", "read-only"]
+  }
+}

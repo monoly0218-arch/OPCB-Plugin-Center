@@ -62,3 +62,39 @@ test("uses the shared 3dicons asset without requesting an image at runtime", asy
   assert.deepEqual(icon, shared);
   assert.ok(code.includes("data:image/png;base64," + shared.toString("base64")));
 });
+
+test("the two-pane release reads authorized groups and DMs, including mirror titles", async () => {
+  const { conversationTitle, isMirror, nativeMessage, readableConversations, timeDividers } =
+    await import("../plugins/opcb.mirror-chat/0.1.0-rc.2/plugin.js");
+  const viewer = "self";
+  const group = { id: "mirror", name: "OPCB·群镜像·样例", channelType: "stream",
+    description: "镜像微信群「产品交付协作群」", viewerMembership: { pubkey: viewer, joined: true } };
+  const dm = { id: "dm", name: "私信", participants: ["other"], channelType: "dm", hidden: true,
+    viewerMembership: { pubkey: viewer, joined: true } };
+  const privateMirror = { ...group, id: "pm", name: "OPCB·私信镜像·测试", description: "镜像微信私信「张三」" };
+  const connection = { status: "ready", session: { viewer, channels: { revoked: (id) => id === "revoked" } } };
+  const profiles = new Map([["other", { name: "周宁" }]]);
+  assert.equal(conversationTitle(group, profiles), "产品交付协作群");
+  assert.equal(conversationTitle(privateMirror, profiles), "张三");
+  assert.equal(conversationTitle(dm, profiles), "周宁");
+  assert.equal(isMirror(dm), false);
+  assert.equal(isMirror(privateMirror), true);
+  assert.deepEqual(readableConversations(connection, [
+    group, dm, privateMirror,
+    { ...group, id: "archive", archived: true },
+    { ...dm, id: "revoked" },
+    { ...dm, id: "otherdm", viewerMembership: { pubkey: viewer, joined: false }, members: [viewer] },
+  ]).map(({ id }) => id), ["mirror", "dm", "pm"]);
+  assert.deepEqual(readableConversations({ ...connection, cached: true }, [group]), []);
+  assert.deepEqual(readableConversations({ status: "ready", session: { channels: {} } }, [group]), []);
+  const mine = nativeMessage({ ...row, authorId: viewer, content: "我的发言", delivery: "accepted" }, viewer, profiles);
+  const fromPeer = nativeMessage({ ...row, authorId: "other", content: "来自私信" }, viewer, profiles);
+  assert.equal(mine.own, true);
+  assert.equal(fromPeer.sender, "周宁");
+  assert.equal(fromPeer.authorId, "other");
+  assert.equal(fromPeer.own, false);
+  assert.deepEqual(timeDividers([
+    { day: "今天", time: "10:00" }, { day: "今天", time: "10:03" },
+    { day: "今天", time: "10:05" }, { day: "明天", time: "00:00" },
+  ]), ["今天  10:00", "", "10:05", "明天  00:00"]);
+});
