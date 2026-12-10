@@ -621,6 +621,18 @@
         "commit": "d2e2e17933bf050a2f004d6e47a65e649f797923",
         "path": "."
       }
+    },
+    {
+      "id": "opcb.mirror-chat",
+      "version": "0.1.0-rc.5",
+      "sourcePath": "plugins/opcb.mirror-chat/0.1.0-rc.5",
+      "downloadPath": "releases/opcb_mirror-chat_0_1_0-rc_5.zip",
+      "reviewSource": {
+        "repository": "monoly0218-arch/OPCB-Plugin-Center",
+        "reference": "distribution/mirror-chat-0.1.0-rc.5",
+        "commit": "51e71921907020e1ff782ecfbe91f7b13f12a733",
+        "path": "."
+      }
     }
   ]
 }
