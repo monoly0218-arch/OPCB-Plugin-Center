@@ -150,3 +150,17 @@ test("selects only the two requested joined mirrors and prefers an explicit sour
   }]), ["template"]);
   assert.deepEqual(ids({ ...connection, cached: true }, channels), []);
 });
+
+test("opens mirror chat in the host's bounded workspace instead of a scrolling document", async () => {
+  const { apply } = await import("../plugins/opcb.mirror-chat/0.1.0-rc.5/plugin.js");
+  const pages = [];
+  apply({
+    react: {},
+    notifications: { register: () => ({}) },
+    pages: { register: (page) => pages.push(page) },
+    effect() {},
+  });
+  assert.deepEqual(pages.map(({ id, layout }) => ({ id, layout })), [
+    { id: "main", layout: "workspace" },
+  ]);
+});
