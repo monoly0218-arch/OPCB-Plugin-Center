@@ -573,6 +573,14 @@
       "sourcePath": "plugins/opcb.agent-admin/0.1.0",
       "downloadPath": "releases/opcb_agent-admin_0_1_0.zip",
       "requirements": "需要 OPCB Work 桌面版和激活服务授权。入口仅对获授权身份显示。"
+    },
+    {
+      "id": "opcb.ad-watch",
+      "name": "投放监控",
+      "version": "0.1.0-rc.2",
+      "sourcePath": "plugins/opcb.ad-watch/0.1.0-rc.2",
+      "downloadPath": "releases/opcb_ad-watch_0_1_0_rc2.zip",
+      "requirements": "Mac 版 OPCB Work，需本机进程权限及千川账户访问权。首次启动自动下载并校验运行库。"
     }
   ]
 }
