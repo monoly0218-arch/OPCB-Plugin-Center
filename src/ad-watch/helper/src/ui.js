@@ -19,6 +19,7 @@ function head() {
   $("s1").textContent = S.recovering ? "正在核对新数据" : e?.captcha ? "刷新暂停，等待人工验证" :
     e?.login ? "需要登录千川" : e ? boardName(e.board) + "未更新" :
     n ? `${n} 条计划碰到红线` : stale ? "刷新已延迟" : d ? "监控中" : "投放监控";
+  $("s1").textContent += " · 尾号 " + S.cfg.suffix;
   const mode = "只提醒";
   $("s2").textContent = e?.captcha ? "点刷新图标可找回验证窗口" :
     S.busy ? `正在读取${boardName(S.active)}… · ${mode}` :

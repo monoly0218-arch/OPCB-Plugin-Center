@@ -1,0 +1,8 @@
+{
+  "version": "0.1.0-rc.3",
+  "category": "工具",
+  "summary": "查看千川消耗、订单与计划红线，在 Mac 上置顶提醒。",
+  "description": "主面板汇总当日消耗、预算与成交，执行看板优先列出触线计划。登录资料与设置保存在本机，手机通知按接收人单独开启。插件不会调整投放。",
+  "changes": "顶部切换店铺，新增时粘贴千川链接即可。可改名、更换链接或从列表删除。各广告账户的登录、规则和提醒分开保存。",
+  "requirements": "需要支持 apiVersion 1、host.spawn、artifactStorage 和 dock 的 macOS 版 OPCB Work，允许本机进程并拥有千川看板访问权。首次启动需下载约 110–120 MB 的 Electron 45.7.0 运行库，支持 Apple 芯片和 Intel 两种下载包。无须管理员权限。"
+}

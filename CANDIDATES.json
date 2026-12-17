@@ -577,9 +577,9 @@
     {
       "id": "opcb.ad-watch",
       "name": "投放监控",
-      "version": "0.1.0-rc.2",
-      "sourcePath": "plugins/opcb.ad-watch/0.1.0-rc.2",
-      "downloadPath": "releases/opcb_ad-watch_0_1_0_rc2.zip",
+      "version": "0.1.0-rc.3",
+      "sourcePath": "plugins/opcb.ad-watch/0.1.0-rc.3",
+      "downloadPath": "releases/opcb_ad-watch_0_1_0_rc3.zip",
       "requirements": "Mac 版 OPCB Work，需本机进程权限及千川账户访问权。首次启动自动下载并校验运行库。"
     }
   ]

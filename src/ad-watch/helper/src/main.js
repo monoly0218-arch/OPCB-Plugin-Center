@@ -19,7 +19,7 @@ const save = () => fs.writeFileSync(file(), JSON.stringify({ cfg, ignored, log: 
 const note = (text, id) => { log.unshift({ t: Date.now(), text, id }); save(); };
 function view() {
   const plans = (snap ? snap.plans : []).map(p => ({ ...p, j: judge(p, cfg.rules) }));
-  const publicCfg = { sound: cfg.sound, rules: cfg.rules };
+  const publicCfg = { suffix: account.slice(-4), sound: cfg.sound, rules: cfg.rules };
   return { snap: snap && { ...snap, plans }, ...monitor.state(), cfg: publicCfg, phones: phones.view(), alerts: Object.values(alerts), log: log.slice(0, 20), accountAlert: snap && accountAlert(snap.account, cfg.rules) };
 }
 function emit(data) {

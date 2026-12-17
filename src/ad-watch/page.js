@@ -1,4 +1,4 @@
-export const inject = ["react", "pages", "host", "relay"];
+export const inject = ["react", "pages", "host", "relay", "artifactStorage"];
 const payload = "__ARCHIVE__";
 // Tabler Icons, chart-bar, MIT (Paweł Kuna).
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -6"/><path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -10"/><path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -14"/><path d="M4 20h14"/></svg>';
@@ -38,6 +38,18 @@ const styles = `
 .aw-root .red{color:var(--red)}.aw-root .ok{color:var(--green)}.aw-root .warn{color:var(--amber)}.aw-root .off{color:var(--low)}
 .aw-root .labels{font-size:12px;color:var(--low);padding:8px 0}
 .aw-root footer{margin-top:24px}
+.aw-root .shops{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:16px 0;border-bottom:1px solid var(--line)}
+.aw-root .shops button{max-width:220px;overflow:hidden;text-overflow:ellipsis;background:var(--fill);border-color:transparent;color:var(--low)}
+.aw-root .shops button[aria-pressed=true]{background:var(--blue);color:white}
+.aw-root .shops .add{width:36px;height:36px;padding:0;font-size:21px;line-height:1;background:var(--paper);border:1px dashed var(--low)}
+.aw-root .shops button:not(:disabled):hover{border-color:var(--blue)}
+.aw-root .editor{max-width:530px;margin:clamp(24px,6cqw,64px) auto}
+.aw-root .editor h2{font-size:22px}
+.aw-root .editor label{display:block;margin:20px 0 6px;font-weight:600}
+.aw-root .editor input{width:100%;padding:11px 12px}
+.aw-root .editor p{margin-top:10px;overflow-wrap:anywhere}
+.aw-root .form-actions{margin-top:24px}
+.aw-root .setup h2{overflow-wrap:anywhere}
 @container(max-width:700px){.aw-root .metrics{grid-template-columns:repeat(2,1fr)}.aw-root .plan{grid-template-columns:1fr 70px}.aw-root .plan>:nth-child(2),.aw-root .plan>:nth-child(3),.aw-root .plan>:nth-child(4){display:none}.aw-root .plan .mobile{display:block}}
 @container(min-width:701px){.aw-root .plan .mobile{display:none}}
 @media(prefers-color-scheme:dark){.aw-root{--ink:#eff2f7;--low:#aab4c4;--line:#373e48;--paper:#191d23;--fill:#262d37;--red:#ff9287;--green:#7adfb6;--amber:#f4bc71}}`;
@@ -59,6 +71,25 @@ function accountId(value) {
   }
   return /^\d{6,24}$/.test(id) ? id : "";
 }
+const defaults = /* DEFAULT_STORES */[];
+const bookDefinition = {name:"watch-stores",type:"opcb.ad-watch.stores",version:1,project:()=>[]};
+const homepage = id => "https://qianchuan.jinritemai.com/home?aavid=" + id;
+function parseBook(raw) {
+  if (raw === undefined) {
+    const shops = defaults.map(({name,link}) => ({name,id:accountId(link)}));
+    return {version:1,revision:0,shops,selected:shops[0]?.id || ""};
+  }
+  if (raw?.version !== 1 || !Number.isSafeInteger(raw.revision) || !Array.isArray(raw.shops))
+    throw Error("店铺配置无法读取");
+  const seen = new Set();
+  const shops = raw.shops.map(({id,name})=>{
+    if (!id || typeof id !== "string" || accountId(id)!==id || seen.has(id) ||
+        typeof name!=="string" || !name.trim() || name.length>32) throw Error("店铺配置不完整");
+    seen.add(id);
+    return {id,name};
+  });
+  return {version:1,revision:raw.revision,shops,selected:seen.has(raw.selected)?raw.selected:shops[0]?.id || ""};
+}
 const exits = {11:"请检查广告账户 ID。",12:"这个账户已有监控窗口。",13:"请在 Mac 上使用。",14:"监控文件校验失败，请重新获取插件。",15:"运行库下载或校验失败，请检查网络后重试。",16:"运行库解压失败，请检查可用空间。"};
 export function apply(ctx) {
   const R = ctx.react, h = R.createElement;
@@ -70,22 +101,109 @@ export function apply(ctx) {
     if (c.denied || c.status === "disconnected" || !/^[a-f0-9]{64}$/.test(key)) return "";
     return c.scope || key;
   };
-  let owner = viewer(), state = {}, job, alive = true;
-  const update = next => { state = next; for (const f of listeners) f(); };
+  let owner = "", state = {}, job, alive = true, book = null, generation = 0;
+  let snapshot = {}, saving = false, loadFailed = false, saveError = "";
+  function update(next) {
+    state = next;
+    snapshot = {state,book,saving,loadFailed,saveError,owner};
+    for (const f of listeners) f();
+  }
   function terminate() {
     const old = job;
     job = null;
     if (old?.proc) void old.proc.kill().catch(()=>{});
   }
+  function openStore() {
+    const store = ctx.artifactStorage.open(bookDefinition);
+    if (store.scope.viewer !== ctx.relay.snapshot().session.viewer) {
+      store.close();
+      throw Error("身份已切换");
+    }
+    return store;
+  }
+  async function loadBook() {
+    const round = ++generation;
+    terminate();
+    owner = viewer();
+    book = null;
+    saving = loadFailed = false;
+    saveError = "";
+    update({});
+    if (!owner) return;
+    let store;
+    try {
+      store = openStore();
+      let raw = await store.preferences.get("shops");
+      if (raw === undefined && defaults.length && round === generation && owner === viewer()) {
+        // Save once so a later unseeded build keeps the same selection. An
+        // explicitly empty list after deletion must not recreate a default.
+        await store.preferences.update("shops", current=>{
+          if (round !== generation || owner !== viewer()) throw Error("身份已变化");
+          return parseBook(current);
+        });
+        raw = await store.preferences.get("shops");
+      }
+      if (round === generation && owner === viewer()) book = parseBook(raw);
+    } catch {
+      if (round === generation) loadFailed = true;
+    } finally {
+      store?.close();
+      if (round === generation) update({});
+    }
+  }
   ctx.effect(() => {
-    const off = ctx.relay.subscribe(() => {
-      if (owner === viewer()) return;
-      owner = viewer();
-      terminate();
-      update({});
-    });
-    return () => { alive = false; off(); terminate(); listeners.clear(); };
+    alive = true;
+    const off = ctx.relay.subscribe(() => { if (owner !== viewer()) void loadBook(); });
+    void loadBook();
+    return () => { alive = false; ++generation; off(); terminate(); listeners.clear(); };
   });
+  // The device profile follows the account ID. Only the name and ID are stored
+  // here. Removing a shortcut never erases cookies or per-account settings.
+  async function changeBook(shops, selected, launch) {
+    if (!book || saving || !alive || !owner || owner !== viewer()) return false;
+    const round = generation, before = book;
+    const active = job;
+    const changed = selected !== before.selected;
+    saving = true;
+    saveError = "";
+    update(state);
+    let store;
+    try {
+      const next = parseBook({version:1,revision:before.revision+1,shops,selected});
+      store = openStore();
+      await store.preferences.update("shops", value=>{
+        if (round !== generation || owner !== viewer() || parseBook(value).revision !== before.revision)
+          throw Error("店铺已变化");
+        return next;
+      });
+      if (round !== generation || owner !== viewer()) return false;
+      book = next;
+      if (changed) {
+        job = null; // invalidate every callback before attempting shutdown
+        update({stage:"正在切换店铺…"});
+        if (active?.proc) {
+          const previous = active.proc;
+          try {
+            if (active.started) await previous.write("stop\n");
+            else await previous.kill();
+            await previous.exited;
+          } catch { await previous.kill().catch(()=>{}); }
+        }
+      }
+      if (round !== generation || owner !== viewer()) return false;
+      saving = false;
+      update(changed ? {} : state);
+      if (launch && selected && !job) void start(selected);
+      return true;
+    } catch {
+      if (round === generation) {
+        saving = false;
+        saveError = "未能保存。请确认本机存储可用，重新打开插件后再试。";
+        update(state);
+      }
+      return false;
+    } finally { store?.close(); }
+  }
   function stop() {
     if (!job?.proc || !state.ready) { terminate(); update({}); return; }
     update({...state, stopping:true});
@@ -99,7 +217,7 @@ export function apply(ctx) {
     });
   }
   async function start(id) {
-    if (!alive || job || !owner || viewer() !== owner || !id) return;
+    if (!alive || saving || job || !owner || viewer() !== owner || !id || book?.selected!==id) return;
     const current = job = {};
     update({id, stage:"正在校验监控文件…"});
     let buffer = "";
@@ -115,7 +233,7 @@ export function apply(ctx) {
         try { data = JSON.parse(line.slice(8)); } catch { continue; }
         if (data.type === "download") update({id, stage:"正在下载 Mac 运行库，约 110 MB…"});
         if (data.type === "extract") update({id, stage:"正在校验并打开置顶看板…"});
-        if (data.type === "ready" && !state.ready) { update({id, ready:true}); send("start"); }
+        if (data.type === "ready" && !state.ready) { current.started = true; update({id, ready:true}); send("start"); }
         if (data.type === "loginFailed") update({...state, message:"千川登录页未打开，请检查网络后重试。"});
         if (data.type === "data" && state.ready) update({id, ready:true, data});
       }
@@ -140,18 +258,62 @@ export function apply(ctx) {
     }
   }
   const button = (title, onClick, primary=false, disabled=false) => h("button",{type:"button",className:primary?"primary":"",onClick,disabled},title);
-  function Setup({message}) {
-    const [value,setValue] = R.useState("");
-    const id = accountId(value);
-    return h("form",{className:"setup",onSubmit:e=>{e.preventDefault();start(id);}},
-      h("h2",null,"连接千川账户"),
-      h("p",{className:"muted"},"在这台 Mac 上查看消耗、订单和计划红线。启动后会打开置顶看板，切换页面仍可监控。"),
-      h("label",{htmlFor:"aw-id"},"广告账户 ID"),
-      h("input",{id:"aw-id",value,autoComplete:"off",spellCheck:false,placeholder:"输入数字 ID 或粘贴千川首页链接",onChange:e=>{const v=e.target.value;setValue(accountId(v)|| (v.includes("://") ? "链接无效" : v));}}),
-      h("p",{className:value&&!id?"red":"muted"},value&&!id?"请输入 6 到 24 位数字，或包含 aavid 的千川首页链接。":"可从千川首页地址栏复制链接，只提取 aavid。"),
-      h("button",{type:"submit",className:"primary",disabled:!id||!owner||!ctx.host?.spawn},"启动监控"),
-      h("p",{className:"muted"},"首次启动会下载并校验约 110 MB 的 Electron 运行库。若本机已开独立版，请先退出，避免重复提醒。手机提醒默认关闭。"),
-      (!owner || !ctx.host?.spawn || message) && h("p",{role:"status",className:"notice"},!owner?"请先登录 OPCB Work。":!ctx.host?.spawn?"请使用支持本机进程的 Mac 客户端。":message));
+  function Editor({shop,close}) {
+    const [name,setName] = R.useState(shop?.name || "");
+    const [link,setLink] = R.useState(shop ? homepage(shop.id) : "");
+    const [confirm,setConfirm] = R.useState(false);
+    const id = accountId(link);
+    const other = book.shops.filter(v=>v.id!==shop?.id);
+    const duplicate = other.find(v=>v.id===id);
+    const title = name.trim() || ("店铺 " + id.slice(-4));
+    const validation = !id ? "请粘贴含 aavid 的千川链接，或输入 6 到 24 位广告账户 ID。"
+      : duplicate ? "该账户已添加为「"+duplicate.name+"」。"
+      : other.some(v=>v.name===title) ? "店铺名已使用，请换一个名称。" : "";
+    const switching = !!job && book.selected!==id;
+    async function submit(e) {
+      e.preventDefault();
+      if (validation || saving || confirm) return;
+      const row = {id,name:title};
+      const list = shop ? book.shops.map(v=>v.id===shop.id?row:v) : [...other,row];
+      if (await changeBook(list,id,!shop || switching)) close();
+    }
+    async function remove() {
+      const selected = other[0]?.id || "";
+      if (await changeBook(other,selected,false)) close();
+    }
+    return h("form",{className:"editor",onSubmit:submit},
+      h("h2",null,shop?"店铺设置":"新增店铺"),
+      confirm ? h(R.Fragment,null,
+        h("p",{className:"notice"},"从列表中删除「"+shop.name+"」？本店监控会停止。登录资料、红线和手机设置仍保留在本机。"),
+        h("div",{className:"actions"},button("取消",()=>setConfirm(false),false,saving),
+          button("确认删除",remove,false,saving))) :
+      h(R.Fragment,null,
+        h("label",{htmlFor:"aw-name"},"店铺名称"),
+        h("input",{id:"aw-name",value:name,onChange:e=>setName(e.target.value),maxLength:32,autoComplete:"off",placeholder:"选填，默认使用账户尾号"}),
+        h("label",{htmlFor:"aw-id"},"千川首页链接"),
+        h("input",{id:"aw-id",value:link,autoComplete:"off",spellCheck:false,
+          placeholder:"粘贴含 aavid 的千川首页链接",
+          onChange:e=>{
+            const v=e.target.value.trim(), normalized=accountId(v);
+            setLink(normalized && v.includes("://") ? homepage(normalized) : v);
+          }}),
+        h("p",{className:link&&validation?"red":"muted",role:"status"},
+          link && validation ? validation : id ? "已识别广告账户 · 尾号 "+id.slice(-4)+"，只保存账户 ID 和店铺名。" : "也可直接输入广告账户 ID，无需填写密码。"),
+        !book.shops.length && h("p",{className:"muted"},"首次启动会下载并校验约 115 MB 的运行库。"),
+        h("p",{className:"muted"},switching?"切换会停止当前店铺的监控，新店使用自己的登录资料、红线和提醒。":"每个广告账户单独保存登录资料、红线和手机提醒。"),
+        h("div",{className:"row form-actions"},
+          shop ? h("button",{type:"button",className:"red",disabled:saving,onClick:()=>setConfirm(true)},"删除店铺") : h("span"),
+          h("div",{className:"actions"},book.shops.length>0 && button("取消",close,false,saving),
+            h("button",{className:"primary",type:"submit",disabled:!!validation||saving},
+              saving?"保存中…":shop?(switching?"保存并切换":"保存"):(switching?"添加并切换":"添加并启动"))))));
+  }
+  function Setup({shop,message}) {
+    return h("section",{className:"setup"},
+      h("h2",null,shop.name),
+      h("p",{className:"muted"},"广告账户尾号 "+shop.id.slice(-4)+" · 仅监控当前店铺，切换后原店停止刷新和提醒。"),
+      button("启动监控",()=>start(shop.id),true,saving||!ctx.host?.spawn),
+      h("p",{className:"muted"},"首次启动下载约 115 MB 运行库。若独立版正在运行，请先退出，避免重复提醒。"),
+      (message||!ctx.host?.spawn) && h("p",{role:"status",className:"notice"},message||"请使用支持本机进程的 Mac 客户端。"));
   }
   function Board({s}) {
     const d = s.data || {}, a = d.account || {};
@@ -184,14 +346,37 @@ export function apply(ctx) {
         h("span",null,money(p.cost)),h("span",null,p.orders),h("span",null,dec(p.roi)+" / "+dec(p.target)),
         h("b",{className:p.level},({red:"触线",warn:"留意",ok:"在投",off:"已关"})[p.level]))),
       !plans.length && h("p",{className:"notice"},d.plansAt?"没有可显示的计划":"尚未读到计划，请确认千川已登录。"),
-      h("footer",{className:"muted"},"北京时间 · 执行看板每 5～10 分钟刷新，主面板每 15～20 分钟刷新。提醒规则和手机设置在置顶看板中调整。"));
+      h("footer",{className:"muted"},"只监控当前店铺，切店后原店停止刷新和提醒。北京时间 · 执行看板每 5～10 分钟刷新，主面板每 15～20 分钟刷新。提醒规则和手机设置在置顶看板中调整。"));
   }
   function Page() {
-    const s = R.useSyncExternalStore(subscribe,()=>state,()=>state);
-    return h("div",{className:"aw-root"},h("style",null,styles),h("main",null,
-      h("header",{className:"row"},h("div",null,h("h1",null,"投放监控"),h("small",null,s.id?"千川账户 · 尾号 "+s.id.slice(-4)+"  /  只提醒":"巨量千川 · Mac 版")),
-        s.id && h("div",{className:"actions"},s.ready && button("显示置顶看板",()=>send("show"),true,s.stopping),button(s.stopping?"正在停止…":"停止监控",stop,false,s.stopping))),
-      s.ready?h(Board,{s}):s.stage?h("p",{className:"notice",role:"status"},s.stage):h(Setup,{key:owner,message:s.message})));
+    const view = R.useSyncExternalStore(subscribe,()=>snapshot,()=>snapshot);
+    return h("div",{className:"aw-root"},h("style",null,styles),
+      h("main",null,h(Workspace,{key:view.owner,view})));
+  }
+  function Workspace({view}) {
+    const [editing,setEditing] = R.useState("");
+    const {state:s,book:list,owner:identity,saving:locked,loadFailed:failed,saveError:error} = view;
+    if (!list) return h("div",{className:"notice",role:"status"},!identity?"请先登录 OPCB Work。":failed?
+      h("div",{className:"row"},"店铺列表未加载，原配置已保留。",button("重试",loadBook)):"正在读取本机店铺…");
+    const shop = list.shops.find(v=>v.id===list.selected);
+    const close = ()=>setEditing("");
+    const open = mode=>{saveError="";update(state);setEditing(mode)};
+    return h(R.Fragment,null,
+      h("header",{className:"row"},h("div",null,h("h1",null,"投放监控"),
+        h("small",null,shop?"千川账户 · 尾号 "+shop.id.slice(-4)+"  /  只提醒":"巨量千川 · Mac 版")),
+        h("div",{className:"actions"},
+          shop && button("店铺设置",()=>open("edit"),false,locked||!!editing||s.stopping),
+          s.ready && button("显示置顶看板",()=>send("show"),true,locked||s.stopping),
+          s.id && button(s.stopping?"正在停止…":"停止监控",stop,false,locked||s.stopping))),
+      h("nav",{className:"shops","aria-label":"店铺切换"},
+        list.shops.map(v=>h("button",{key:v.id,type:"button",title:v.name+" · "+v.id.slice(-4),
+          "aria-pressed":v.id===list.selected,disabled:locked||s.stopping||!!editing,
+          onClick:()=>{close();if (v.id!==list.selected) void changeBook(list.shops,v.id,!!job);}},
+          v.name)),
+        h("button",{type:"button",className:"add","aria-label":"新增店铺",title:"新增店铺",disabled:locked||s.stopping||!!editing,onClick:()=>open("add")},"＋")),
+      error && h("p",{role:"alert",className:"notice red"},error),
+      editing || !shop ? h(Editor,{key:editing+"-"+list.selected,shop:editing==="edit"?shop:null,close}) :
+      s.ready ? h(Board,{s}) : s.stage ? h("p",{className:"notice",role:"status"},s.stage) : h(Setup,{shop,message:s.message}));
   }
   ctx.pages.register({id:"main",title:"投放监控",primary:true,placement:"dock",layout:"workspace",icon:"data:image/svg+xml,"+encodeURIComponent(svg),component:Page});
 }
